@@ -3,7 +3,16 @@ import { inject, Injectable } from '@angular/core';
 import { AuthService } from './auth-service';
 import { ErrorsService } from './tools/errors-service';
 import { ValidatorService } from './tools/validator-service';
-import { DatosAlumno } from '../interfaces/usuarios.interfaces';
+import {
+  AlumnoApi,
+  DatosAlumno,
+  DatosEnvioAlumno,
+  ErroresFormulario,
+  RegistroAlumno,
+} from '../interfaces/usuarios.interfaces';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { parsearFecha } from '../shared/utils-formulario';
 
 @Injectable({
   providedIn: 'root',
@@ -11,32 +20,23 @@ import { DatosAlumno } from '../interfaces/usuarios.interfaces';
 export class AlumnosService {
   //Inyectar los servicios para validaciones y errores
   private http = inject(HttpClient);
-  private authService = inject(AuthService);
   private validatorService = inject(ValidatorService);
   private errorService = inject(ErrorsService);
 
-  // Método para los headers de autenticación que sirven para enviar el token de sesión en las solicitudes HTTP
-  private getAuthHeaders(): HttpHeaders {
-    const token = this.authService.getSessionToken();
-    return token
-      ? new HttpHeaders({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` })
-      : new HttpHeaders({ 'Content-Type': 'application/json' });
-  }
-
   //Método para definir el esquema de validación para los datos del alumno
-  public esquemaAlumno(): DatosAlumno {
+  public esquemaAlumno(): RegistroAlumno {
     return {
-      id: 0,
+      rol: 'alumno',
       matricula: '',
       first_name: '',
       last_name: '',
       email: '',
       password: '',
       confirmar_password: '',
-      fecha_nacimiento: '',
+      fecha_nacimiento: null,
       curp: '',
       rfc: '',
-      edad: 0,
+      edad: null,
       telefono: '',
       ocupacion: '',
     };
@@ -48,9 +48,9 @@ export class AlumnosService {
     new Date().getMonth(),
     new Date().getDate(),
   );
-  public validarAlumno(data: DatosAlumno, editar: boolean) {
-    // Lógica de validación para los datos del alumno
-    const error: any = {};
+
+  public validarAlumno(data: RegistroAlumno, editar: boolean): ErroresFormulario {
+    const error: ErroresFormulario = {};
 
     //Validaciones
     if (!this.validatorService.required(data['matricula'])) {
@@ -85,11 +85,11 @@ export class AlumnosService {
       }
     }
 
-    const fechaNacimiento = new Date(data['fecha_nacimiento']);
+    const fechaNacimiento = data['fecha_nacimiento'];
 
-    if (!this.validatorService.required(data['fecha_nacimiento'])) {
+    if (!fechaNacimiento) {
       error['fecha_nacimiento'] = this.errorService.required;
-    } else if (fechaNacimiento > this.maxDate || fechaNacimiento < this.minDate) {
+    } else if (fechaNacimiento < this.minDate || fechaNacimiento > this.maxDate) {
       error['fecha_nacimiento'] = 'La edad debe ser de al menos 18 años.';
     }
 
@@ -114,8 +114,8 @@ export class AlumnosService {
       error['edad'] = this.errorService.required;
     } else if (!this.validatorService.numeric(data['edad'])) {
       error['edad'] = 'El formato es solo números';
-    } else if (data['edad'] < 18) {
-      error['edad'] = 'La edad debe ser mayor o igual a 18';
+    } else if (Number(data['edad']) < 15) {
+      error['edad'] = 'La edad debe ser mayor o igual a 15';
     }
 
     if (!this.validatorService.required(data['telefono'])) {
@@ -128,5 +128,51 @@ export class AlumnosService {
 
     //Return JSON con los errores encontrados, si no hay errores el JSON estará vacío
     return error;
+  }
+  // Método para registrar un nuevo alumno en la base de datos
+  // El backend recibe la fecha de nacimiento como texto (YYYY-MM-DD) y no como Date
+  public registrarAlumno(
+    data: Omit<RegistroAlumno, 'fecha_nacimiento'> & { fecha_nacimiento: string },
+  ): Observable<unknown> {
+    return this.http.post<unknown>(`${environment.url_api}/alumnos/`, data);
+  }
+
+  // Método para obtener la lista de alumnos desde la base de datos
+  public obtenerListaAlumnos(): Observable<AlumnoApi[]> {
+    return this.http.get<AlumnoApi[]>(`${environment.url_api}/lista-alumnos/`);
+  }
+  // Obtiene un alumno por el id de su registro (GET /alumnos/?id=)
+  public obtenerAlumnoPorID(id: number): Observable<AlumnoApi> {
+    return this.http.get<AlumnoApi>(`${environment.url_api}/alumnos/`, { params: { id } });
+  }
+  // Convierte la respuesta del backend (datos del usuario anidados en "user") al modelo del formulario
+  public alumnoAFormulario(alumno: AlumnoApi): RegistroAlumno {
+    return {
+      id: alumno.id,
+      rol: 'alumno',
+      matricula: alumno.matricula,
+      first_name: alumno.user.first_name,
+      last_name: alumno.user.last_name,
+      email: alumno.user.email,
+      password: '',
+      confirmar_password: '',
+      fecha_nacimiento: parsearFecha(alumno.fecha_nacimiento),
+      curp: alumno.curp,
+      rfc: alumno.rfc,
+      edad: alumno.edad,
+      telefono: alumno.telefono,
+      ocupacion: alumno.ocupacion,
+    };
+  }
+
+  // Actualiza un alumno (PUT /alumnos/); el id del registro viaja en el cuerpo y la contraseña no se modifica
+  public actualizarAlumno(data: DatosEnvioAlumno): Observable<unknown> {
+    const { password, confirmar_password, ...datos } = data;
+    return this.http.put<unknown>(`${environment.url_api}/alumnos/`, datos);
+  }
+
+  // Elimina por completo al alumno (DELETE /alumnos/?id=)
+  public eliminarAlumno(id: number): Observable<unknown> {
+    return this.http.delete<unknown>(`${environment.url_api}/alumnos/`, { params: { id } });
   }
 }

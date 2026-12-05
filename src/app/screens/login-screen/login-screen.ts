@@ -1,6 +1,8 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { SHARED_IMPORTS } from '../../shared/shared.imports';
 import { Router } from '@angular/router';
+import { AuthService } from '../../services/auth-service';
+import { NotificationService } from '../../services/tools/notification-service';
 
 @Component({
   selector: 'app-login-screen',
@@ -20,12 +22,45 @@ export class LoginScreen implements OnInit {
 
   //Definir el router para la navegación entre pantallas
   private router: Router = inject(Router);
+  private authService = inject(AuthService);
+  private notificationService = inject(NotificationService);
 
   constructor() {}
 
   ngOnInit(): void {}
 
-  public login() {}
+  public login() {
+    //Validar los campos de usuario y contraseña
+    this.errors = {};
+
+    this.errors = this.authService.validarLogin(this.username, this.password);
+
+    //Verificamos si errors está vacío, si es así, procedemos a enviar la solicitud de login al servidor
+    if (Object.keys(this.errors).length > 0) {
+      return;
+    }
+
+    //En caso de que no haya errores, se procede a enviar la solicitud de login al servidor
+    this.load = true;
+
+    // Llamar al servicio de login
+    this.authService.login(this.username, this.password).subscribe(
+      (response) => {
+        // Si la respuesta es exitosa, se guardan los datos del usuario en cookies y se redirige a la página principal
+        this.authService.saveUserData(response);
+        console.log('Login exitoso. Datos del usuario guardados en cookies.');
+        this.router.navigate(['home']);
+
+        this.load = false;
+      },
+      (error) => {
+        this.load = false;
+        // Mostrar mensaje de error
+        this.notificationService.error('Error en el login: ' + error.message);
+        this.errors.general = 'Credenciales inválidas. Por favor, inténtalo de nuevo.';
+      },
+    );
+  }
 
   // Función para mostrar y ocultar la contraseña
   showPassword(): void {

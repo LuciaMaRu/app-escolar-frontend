@@ -5,6 +5,7 @@ import { Location } from '@angular/common';
 import { RegistroAdmin } from '../../partials/registro-admin/registro-admin';
 import { RegistroAlumnos } from '../../partials/registro-alumnos/registro-alumnos';
 import { RegistroMaestros } from '../../partials/registro-maestros/registro-maestros';
+import { ActivatedRoute } from '@angular/router';
 
 @Component({
   selector: 'app-registro-usuarios-screen',
@@ -17,9 +18,12 @@ export class RegistroUsuariosScreen implements OnInit {
   // Inyectamos el servicio de autenticación para manejar la sesión del usuario
   public authService: AuthService = inject(AuthService);
   private location = inject(Location);
+  private route = inject(ActivatedRoute);
 
   // Declarar variables globales que se utilizarán en el componente
   public editar: boolean = false;
+  // Id del registro que se edita (parámetro :id de la ruta)
+  public idUser: number = 0;
   // JSON para almacenar los datos del usuario que se está registrando o editando
   public user: any = {};
 
@@ -34,7 +38,18 @@ export class RegistroUsuariosScreen implements OnInit {
 
   constructor() {}
 
-  ngOnInit(): void {}
+  ngOnInit(): void {
+    // En la ruta registro-usuarios/:rol/:id el formulario se abre en modo edición para ese usuario
+    const rol = this.route.snapshot.paramMap.get('rol');
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+
+    if (rol && id) {
+      this.editar = true;
+      this.idUser = id;
+      this.user.tipo_usuario = rol;
+      this.radioChange({ value: rol });
+    }
+  }
 
   public goBack() {
     this.location.back();

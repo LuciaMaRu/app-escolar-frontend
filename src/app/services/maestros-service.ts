@@ -1,9 +1,16 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { AuthService } from './auth-service';
-import { ErrorsService } from './tools/errors-service';
 import { ValidatorService } from './tools/validator-service';
-import { DatosMaestro } from '../interfaces/usuarios.interfaces';
+import { ErrorsService } from './tools/errors-service';
+import {
+  DatosEnvioMaestro,
+  ErroresFormulario,
+  MaestroApi,
+  RegistroMaestro,
+} from '../interfaces/usuarios.interfaces';
+import { parsearFecha } from '../shared/utils-formulario';
+import { environment } from '../../environments/environment';
+import { Observable } from 'rxjs';
 
 @Injectable({
   providedIn: 'root',
@@ -11,33 +18,26 @@ import { DatosMaestro } from '../interfaces/usuarios.interfaces';
 export class MaestrosService {
   //Inyectar los servicios para validaciones y errores
   private http = inject(HttpClient);
-  private authService = inject(AuthService);
+  // private authService = inject(AuthService);
   private validatorService = inject(ValidatorService);
   private errorService = inject(ErrorsService);
 
-  // Método para los headers de autenticación que sirven para enviar el token de sesión en las solicitudes HTTP
-  private getAuthHeaders(): HttpHeaders {
-    const token = this.authService.getSessionToken();
-    return token
-      ? new HttpHeaders({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` })
-      : new HttpHeaders({ 'Content-Type': 'application/json' });
-  }
-
-  //Método para definir el esquema de validación para los datos del alumno
-  public esquemaMaestro(): DatosMaestro {
+  // Modelo vacío del formulario de registro
+  public esquemaMaestro(): RegistroMaestro {
     return {
-      id: 0,
+      rol: '',
       id_trabajador: '',
       first_name: '',
       last_name: '',
       email: '',
       password: '',
       confirmar_password: '',
-      fecha_nacimiento: '',
+      fecha_nacimiento: null,
       telefono: '',
       rfc: '',
       cubiculo: '',
-      area_investigacion: 0,
+      area_investigacion: '',
+      materias_array: [],
     };
   }
   // Variables para la validación de fechas
@@ -48,15 +48,12 @@ export class MaestrosService {
     new Date().getDate(),
   );
 
-  public validarMaestro(data: DatosMaestro, editar: boolean) {
-    // Lógica de validación para los datos del maestro
-    const error: any = {};
+  public validarMaestro(data: RegistroMaestro, editar: boolean): ErroresFormulario {
+    const error: ErroresFormulario = {};
 
     //Validaciones
     if (!this.validatorService.required(data['id_trabajador'])) {
       error['id_trabajador'] = this.errorService.required;
-    } else if (!/^\d+$/.test(data['id_trabajador'].toString())) {
-      error['id_trabajador'] = 'El ID de trabajador debe contener únicamente números.';
     }
 
     if (!this.validatorService.required(data['first_name'])) {
@@ -82,14 +79,16 @@ export class MaestrosService {
 
       if (!this.validatorService.required(data['confirmar_password'])) {
         error['confirmar_password'] = this.errorService.required;
+      } else if (data['password'] !== data['confirmar_password']) {
+        error['confirmar_password'] = 'Las contraseñas no coinciden';
       }
     }
 
-    const fechaNacimiento = new Date(data['fecha_nacimiento']);
+    const fechaNacimiento = data['fecha_nacimiento'];
 
-    if (!this.validatorService.required(data['fecha_nacimiento'])) {
+    if (!fechaNacimiento) {
       error['fecha_nacimiento'] = this.errorService.required;
-    } else if (fechaNacimiento > this.maxDate || fechaNacimiento < this.minDate) {
+    } else if (fechaNacimiento < this.minDate || fechaNacimiento > this.maxDate) {
       error['fecha_nacimiento'] = 'La edad debe ser de al menos 18 años.';
     }
 
@@ -114,14 +113,55 @@ export class MaestrosService {
       error['cubiculo'] = 'El cubículo debe tener el formato AAA0-000 (Ej. CCO3-205).';
     }
 
-    if (
-      !this.validatorService.required(data['area_investigacion']) ||
-      data['area_investigacion'] === 0
-    ) {
+    if (!this.validatorService.required(data['area_investigacion'])) {
       error['area_investigacion'] = this.errorService.required;
     }
-
+    if (!Array.isArray(data['materias_array']) || data['materias_array'].length === 0) {
+      error['materias_array'] = 'Debes seleccionar materias para poder registrarte';
+    }
     //Return JSON con los errores encontrados, si no hay errores el JSON estará vacío
     return error;
+  }
+  // Método para registrar un nuevo maestro en la base de datos
+  // El backend recibe la fecha de nacimiento como texto (YYYY-MM-DD) y no como Date
+  public registrarMaestro(data: DatosEnvioMaestro): Observable<unknown> {
+    return this.http.post<unknown>(`${environment.url_api}/maestros/`, data);
+  }
+  // Método para obtener la lista de maestros desde la base de datos
+  public obtenerListaMaestros(): Observable<MaestroApi[]> {
+    // Llamada al endpoint de la API directamente en el return para obtener la lista de maestros
+    return this.http.get<MaestroApi[]>(`${environment.url_api}/lista-maestros/`);
+  }
+  // Obtiene un maestro por el id de su registro (GET /maestros/?id=)
+  public obtenerMaestroPorID(id: number): Observable<MaestroApi> {
+    return this.http.get<MaestroApi>(`${environment.url_api}/maestros/`, { params: { id } });
+  }
+  // Convierte la respuesta del backend (datos del usuario anidados en "user") al modelo del formulario
+  public maestroAFormulario(maestro: MaestroApi): RegistroMaestro {
+    return {
+      id: maestro.id,
+      rol: 'maestro',
+      id_trabajador: maestro.id_trabajador,
+      first_name: maestro.user.first_name,
+      last_name: maestro.user.last_name,
+      email: maestro.user.email,
+      password: '',
+      confirmar_password: '',
+      fecha_nacimiento: parsearFecha(maestro.fecha_nacimiento),
+      telefono: maestro.telefono,
+      rfc: maestro.rfc,
+      cubiculo: maestro.cubiculo,
+      area_investigacion: maestro.area_investigacion,
+      materias_array: [...(maestro.materias_array ?? [])],
+    };
+  }
+  // Actualiza un maestro (PUT /maestros/); el id del registro viaja en el cuerpo y la contraseña no se modifica
+  public actualizarMaestro(data: DatosEnvioMaestro): Observable<unknown> {
+    const { password, confirmar_password, ...datos } = data;
+    return this.http.put<unknown>(`${environment.url_api}/maestros/`, datos);
+  }
+  // Elimina por completo al maestro (DELETE /maestros/?id=)
+  public eliminarMaestro(id: number): Observable<unknown> {
+    return this.http.delete<unknown>(`${environment.url_api}/maestros/`, { params: { id } });
   }
 }
