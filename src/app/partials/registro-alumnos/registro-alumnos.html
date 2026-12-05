@@ -8,17 +8,15 @@
       </div>
 
       <mat-form-field class="mat-input" appearance="outline">
-        <mat-label>Matrícula de alumno</mat-label>
+        <mat-label>ID/Matrícula</mat-label>
         <input
           matInput
           [(ngModel)]="alumno.matricula"
-          name="matricula"
-          placeholder="Matrícula/ID"
-          inputmode="numeric"
-          (keydown)="validarMatricula($event)"
+          mask="000000000"
+          name="id"
+          placeholder="Escribe ID o matrícula"
         />
       </mat-form-field>
-
       @if (errors.matricula) {
         <div class="invalid-feedback">{{ errors.matricula }}</div>
       }
@@ -102,17 +100,16 @@
         <mat-label>Fecha de nacimiento</mat-label>
         <input
           matInput
-          [(ngModel)]="alumno.fecha_nacimiento"
-          [min]="minDate"
-          [max]="maxDate"
           [matDatepicker]="picker"
-          name="fecha_nacimiento"
-          placeholder="DD/MM/YYYY"
+          [(ngModel)]="fechaVisual"
+          (focus)="picker.open()"
+          placeholder="DD/MM/AAAA"
+          (dateChange)="changeFecha($event)"
+          type="text"
         />
-        <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
         <mat-datepicker #picker></mat-datepicker>
       </mat-form-field>
-
       @if (errors.fecha_nacimiento) {
         <div class="invalid-feedback">{{ errors.fecha_nacimiento }}</div>
       }
@@ -133,6 +130,30 @@
         <div class="invalid-feedback">{{ errors.curp }}</div>
       }
 
+      <mat-form-field class="mat-input mat-hint-margin" appearance="outline">
+        <mat-label>RFC</mat-label>
+        <input
+          matInput
+          minlength="12"
+          maxlength="13"
+          [(ngModel)]="alumno.rfc"
+          placeholder="Escribe RFC"
+          style="text-transform: uppercase"
+        />
+        <mat-hint align="end">{{ alumno.rfc.length || 0 }}/13</mat-hint>
+      </mat-form-field>
+      @if (errors.rfc) {
+        <div class="invalid-feedback">{{ errors.rfc }}</div>
+      }
+
+      <mat-form-field class="mat-input" appearance="outline">
+        <mat-label>Edad</mat-label>
+        <input matInput [(ngModel)]="alumno.edad" mask="00" placeholder="Escribe edad" />
+      </mat-form-field>
+      @if (errors.edad) {
+        <div class="invalid-feedback">{{ errors.edad }}</div>
+      }
+
       <mat-form-field class="mat-input" appearance="outline">
         <mat-label>Teléfono</mat-label>
         <input
@@ -146,43 +167,26 @@
         <div class="invalid-feedback">{{ errors.telefono }}</div>
       }
 
-      <mat-form-field class="mat-input mat-hint-margin" appearance="outline">
-        <mat-label>RFC</mat-label>
-        <input
-          matInput
-          minlength="12"
-          maxlength="13"
-          [(ngModel)]="alumno.rfc"
-          placeholder="Escribe RFC"
-          style="text-transform: uppercase"
-        />
-        <mat-hint align="end">{{ alumno.rfc?.length || 0 }}/13</mat-hint>
-      </mat-form-field>
-      @if (errors.rfc) {
-        <div class="invalid-feedback">{{ errors.rfc }}</div>
-      }
-
-      <mat-form-field class="mat-input" appearance="outline">
-        <mat-label>Edad</mat-label>
-        <input matInput [(ngModel)]="alumno.edad" mask="00" placeholder="Escribe la edad" />
-      </mat-form-field>
-      @if (errors.edad) {
-        <div class="invalid-feedback">{{ errors.edad }}</div>
-      }
-
       <mat-form-field class="mat-input" appearance="outline">
         <mat-label>Ocupación</mat-label>
-        <input matInput [(ngModel)]="alumno.ocupacion" placeholder="Escribe la ocupación" />
+        <input
+          matInput
+          [(ngModel)]="alumno.ocupacion"
+          placeholder="Escribe ocupacion"
+          (keypress)="soloLetras($event)"
+        />
       </mat-form-field>
       @if (errors.ocupacion) {
         <div class="invalid-feedback">{{ errors.ocupacion }}</div>
       }
 
       <div class="section-buttons">
-        <button class="btn btn-danger" (click)="regresar()">Cancelar</button>
+        <button class="btn btn-danger" type="button" (click)="regresar()">Cancelar</button>
 
         @if (!editar) {
-          <button class="btn btn-primary" type="submit" (click)="registrar()">Registrar</button>
+          <button class="btn btn-primary" type="submit" [disabled]="enviando" (click)="registrar()">
+            Registrar
+          </button>
         }
 
         @if (editar) {

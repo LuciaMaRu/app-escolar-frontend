@@ -9,17 +9,31 @@ import { RouterModule } from '@angular/router';
 
 // Elementos de angular Material que se importan en los componentes standalone de la aplicación.
 
-import { MatButtonModule } from '@angular/material/button';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatIconModule } from '@angular/material/icon';
-import { MatCardModule } from '@angular/material/card';
-import { MatRadioModule } from '@angular/material/radio';
+/* Formularios */
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatNativeDateModule } from '@angular/material/core';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatRadioModule } from '@angular/material/radio';
+
+/*Elementos de angular material*/
+import { MatCardModule } from '@angular/material/card';
+//Modulos importantes para las tablas
+import { MatTableModule } from '@angular/material/table';
+import { MatPaginatorModule } from '@angular/material/paginator';
+import { MatSortModule } from '@angular/material/sort';
+
+//Se agrego estas dos modulos para el picker
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatNativeDateModule } from '@angular/material/core';
+
+/* Botones e íconos */
+import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
+
+/* Layout / navegación */
+import { MatSidenavModule } from '@angular/material/sidenav';
+
 /* =========================
    ngx-mask (inputs de código)
    ========================= */
@@ -35,25 +49,30 @@ import { NgxMaskDirective, NgxMaskPipe } from 'ngx-mask';
  * imports: [...SHARED_IMPORTS, HeaderApp, FooterApp]
  */
 export const SHARED_IMPORTS = [
-  /* Angular */
+  /* Angular core */
   CommonModule,
   FormsModule,
   ReactiveFormsModule,
   RouterModule,
   NgOptimizedImage,
+
   /* Angular Material */
-  MatButtonModule,
-  MatDividerModule,
-  MatIconModule,
-  MatCardModule,
-  MatInputModule,
   MatFormFieldModule,
+  MatInputModule,
+  MatSelectModule,
+  MatCheckboxModule,
+  MatButtonModule,
+  MatIconModule,
+  MatSidenavModule,
+  MatCardModule,
   MatRadioModule,
   MatDatepickerModule,
   MatNativeDateModule,
-  MatSelectModule,
-  MatCheckboxModule,
+  MatTableModule,
+  MatPaginatorModule,
+  MatSortModule,
+
   /* ngx-mask */
   NgxMaskDirective,
   NgxMaskPipe,
-];
+] as const;

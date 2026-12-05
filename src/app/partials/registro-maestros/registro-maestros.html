@@ -3,22 +3,22 @@
     <div class="body-registro">
       <div class="row mt-3 mb-3">
         <div class="form-group col-12">
-          <label class="title-user" for="tipo_usuario"> Ingresa los datos del maestro </label>
+          <label class="title-user" for="tipo_usuario">
+            {{ editar ? 'Modifica los datos del maestro' : 'Ingresa los datos del maestro' }}
+          </label>
         </div>
       </div>
 
       <mat-form-field class="mat-input" appearance="outline">
-        <mat-label>Id de trabajador</mat-label>
+        <mat-label>ID de trabajador</mat-label>
         <input
           matInput
           [(ngModel)]="maestro.id_trabajador"
           name="id_trabajador"
-          placeholder="ID trabajador"
-          inputmode="numeric"
-          (keydown)="validarMatricula($event)"
+          mask="000000000"
+          placeholder="Escribe ID de trabajador"
         />
       </mat-form-field>
-
       @if (errors.id_trabajador) {
         <div class="invalid-feedback">{{ errors.id_trabajador }}</div>
       }
@@ -28,6 +28,7 @@
         <input
           matInput
           [(ngModel)]="maestro.first_name"
+          name="first_name"
           placeholder="Escribe nombre"
           (keypress)="soloLetras($event)"
         />
@@ -41,6 +42,7 @@
         <input
           matInput
           [(ngModel)]="maestro.last_name"
+          name="last_name"
           placeholder="Escribe apellidos"
           (keypress)="soloLetras($event)"
         />
@@ -54,6 +56,7 @@
         <input
           matInput
           [(ngModel)]="maestro.email"
+          name="email"
           placeholder="Escribe correo electrónico"
           [disabled]="editar"
         />
@@ -68,6 +71,7 @@
           <input
             matInput
             [(ngModel)]="maestro.password"
+            name="password"
             [type]="inputType_1"
             placeholder="Escribe contraseña"
           />
@@ -86,6 +90,7 @@
           <input
             matInput
             [(ngModel)]="maestro.confirmar_password"
+            name="confirmar_password"
             [type]="inputType_2"
             placeholder="Confirma la contraseña"
           />
@@ -102,17 +107,15 @@
         <mat-label>Fecha de nacimiento</mat-label>
         <input
           matInput
-          [(ngModel)]="maestro.fecha_nacimiento"
-          [min]="minDate"
-          [max]="maxDate"
           [matDatepicker]="picker"
+          [max]="maxDate"
+          [(ngModel)]="maestro.fecha_nacimiento"
           name="fecha_nacimiento"
-          placeholder="DD/MM/YYYY"
+          placeholder="DD/MM/AAAA"
         />
         <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
         <mat-datepicker #picker></mat-datepicker>
       </mat-form-field>
-
       @if (errors.fecha_nacimiento) {
         <div class="invalid-feedback">{{ errors.fecha_nacimiento }}</div>
       }
@@ -122,6 +125,7 @@
         <input
           matInput
           [(ngModel)]="maestro.telefono"
+          name="telefono"
           mask="(000) 000-0000"
           placeholder="Escribe teléfono"
         />
@@ -137,10 +141,11 @@
           minlength="12"
           maxlength="13"
           [(ngModel)]="maestro.rfc"
+          name="rfc"
           placeholder="Escribe RFC"
           style="text-transform: uppercase"
         />
-        <mat-hint align="end">{{ maestro.rfc?.length || 0 }}/13</mat-hint>
+        <mat-hint align="end">{{ maestro.rfc.length || 0 }}/13</mat-hint>
       </mat-form-field>
       @if (errors.rfc) {
         <div class="invalid-feedback">{{ errors.rfc }}</div>
@@ -151,9 +156,8 @@
         <input
           matInput
           [(ngModel)]="maestro.cubiculo"
-          (ngModelChange)="maestro.cubiculo = $event.toUpperCase()"
-          placeholder="Ej. CCO3-205"
-          maxlength="8"
+          name="cubiculo"
+          placeholder="Escribe cubículo"
         />
       </mat-form-field>
       @if (errors.cubiculo) {
@@ -162,83 +166,53 @@
 
       <mat-form-field class="mat-input" appearance="outline">
         <mat-label>Área de investigación</mat-label>
-
         <mat-select [(ngModel)]="maestro.area_investigacion" name="area_investigacion">
-          <mat-option [value]="0" disabled> Selecciona un área </mat-option>
-
-          <mat-option [value]="1">Ciencias Exactas</mat-option>
-          <mat-option [value]="2">Ciencias Naturales</mat-option>
-          <mat-option [value]="3">Ciencias Sociales</mat-option>
-          <mat-option [value]="4">Humanidades</mat-option>
-          <mat-option [value]="5">Ingeniería y Tecnología</mat-option>
-          <mat-option [value]="6">Ciencias de la Salud</mat-option>
+          @for (area of areas_investigacion; track area) {
+            <mat-option [value]="area">{{ area }}</mat-option>
+          }
         </mat-select>
       </mat-form-field>
-
       @if (errors.area_investigacion) {
         <div class="invalid-feedback">{{ errors.area_investigacion }}</div>
       }
 
-      <div class="materias-container">
-        <label class="materias-label">Selecciona las materias a impartir</label>
-
-        <div class="materias-lista">
-          <mat-checkbox [(ngModel)]="materiasSeleccionadas.aplicacionesWeb" name="aplicacionesWeb">
-            Aplicaciones Web
-          </mat-checkbox>
-
-          <mat-checkbox [(ngModel)]="materiasSeleccionadas.programacion1" name="programacion1">
-            Programación 1
-          </mat-checkbox>
-
-          <mat-checkbox [(ngModel)]="materiasSeleccionadas.basesDatos" name="basesDatos">
-            Bases de Datos
-          </mat-checkbox>
-          <mat-checkbox [(ngModel)]="materiasSeleccionadas.tecnologiasWeb" name="tecnologiasWeb">
-            Tecnologías Web</mat-checkbox
-          >
-          <mat-checkbox [(ngModel)]="materiasSeleccionadas.mineriaDatos" name="mineriaDatos">
-            Minería de Datos
-          </mat-checkbox>
-          <mat-checkbox [(ngModel)]="materiasSeleccionadas.desarrolloMovil" name="desarrolloMovil">
-            Desarrollo Móvil
-          </mat-checkbox>
-          <mat-checkbox
-            [(ngModel)]="materiasSeleccionadas.estructurasDatos"
-            name="estructurasDatos"
-          >
-            Estructuras de Datos
-          </mat-checkbox>
-          <mat-checkbox
-            [(ngModel)]="materiasSeleccionadas.administracionRedes"
-            name="administracionRedes"
-          >
-            Administración de Redes
-          </mat-checkbox>
-          <mat-checkbox
-            [(ngModel)]="materiasSeleccionadas.ingenieriaSoftware"
-            name="ingenieriaSoftware"
-          >
-            Ingeniería de Software
-          </mat-checkbox>
-          <mat-checkbox
-            [(ngModel)]="materiasSeleccionadas.administracionSO"
-            name="administracionSO"
-          >
-            Administración de S.O.
-          </mat-checkbox>
+      <div class="row mt-3 mb-2">
+        <div class="form-group col-12">
+          <label class="title-user">Materias que imparte</label>
         </div>
       </div>
+      <div class="materias-grid">
+        @for (materia of materias; track materia) {
+          <mat-checkbox
+            [checked]="revisarSeleccion(materia)"
+            (change)="checkboxChange($event, materia)"
+          >
+            {{ materia }}
+          </mat-checkbox>
+        }
+      </div>
+      @if (errors.materias_array) {
+        <div class="invalid-feedback">{{ errors.materias_array }}</div>
+      }
 
       <div class="section-buttons">
-        <button class="btn btn-danger" (click)="regresar()">Cancelar</button>
+        <button class="btn btn-danger" type="button" (click)="regresar()">Cancelar</button>
 
         @if (!editar) {
-          <button class="btn btn-primary" type="submit" (click)="registrar()">Registrar</button>
+          <button class="btn btn-primary" type="submit" [disabled]="enviando" (click)="registrar()">
+            Registrar
+          </button>
         }
 
         @if (editar) {
-          <button class="btn btn-primary" type="submit" (click)="actualizar()">Actualizar</button>
+          <button
+            class="btn btn-primary"
+            type="submit"
+            [disabled]="enviando || cargando"
+            (click)="actualizar()"
+          >
+            Actualizar
+          </button>
         }
       </div>
     </div>

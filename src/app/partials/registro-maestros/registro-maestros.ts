@@ -3,28 +3,49 @@ import { SHARED_IMPORTS } from '../../shared/shared.imports';
 import { Location } from '@angular/common';
 import { MaestrosService } from '../../services/maestros-service';
 //Importar la interfaz de datos del alumno
-import { DatosMaestro } from '../../interfaces/usuarios.interfaces';
+import {
+  DatosEnvioMaestro,
+  ErroresFormulario,
+  RegistroMaestro,
+} from '../../interfaces/usuarios.interfaces';
+import { NotificationService } from '../../services/tools/notification-service';
+import { DateAdapter, MAT_DATE_LOCALE, provideNativeDateAdapter } from '@angular/material/core';
+import { AuthService } from '../../services/auth-service';
+import { mensajeError } from '../../shared/mensaje-error';
+import { formatearFecha, soloLetras } from '../../shared/utils-formulario';
+import { AdaptadorFechaEs, FORMATOS_FECHA_ES } from '../../shared/adaptador-fecha-es';
 
 @Component({
   selector: 'app-registro-maestros',
   imports: [...SHARED_IMPORTS],
+  providers: [
+    provideNativeDateAdapter(FORMATOS_FECHA_ES),
+    { provide: DateAdapter, useClass: AdaptadorFechaEs },
+    { provide: MAT_DATE_LOCALE, useValue: 'es-MX' },
+  ],
   templateUrl: './registro-maestros.html',
   styleUrl: './registro-maestros.scss',
 })
 export class RegistroMaestros implements OnInit {
   @Input() rol: string = '';
-  @Input() datos_user: DatosMaestro = {} as DatosMaestro;
+  @Input() editar: boolean = false;
+  @Input() idUser: number = 0;
 
   //Inyectar el servicio Location para poder regresar a la página anterior
   private location = inject(Location);
   //Inyectar el servicio de alumno para poder registrar y actualizar los datos del administrador
   private maestrosService = inject(MaestrosService);
+  private authService = inject(AuthService);
+
+  //Inyectar el servicio de notificaciones para mostrar mensajes al usuario
+  private notificationService = inject(NotificationService);
 
   //Declarar las variables para el formulario de registro
-  public maestro: any = {};
-  public errors: any = {};
-  public editar: boolean = false;
-  public idUser: number = 0;
+  public maestro: RegistroMaestro = this.maestrosService.esquemaMaestro();
+  public errors: ErroresFormulario = {};
+  // Evita envíos duplicados y deshabilita el formulario mientras se cargan los datos
+  public enviando: boolean = false;
+  public cargando: boolean = false;
 
   //Variables para el campo de contraseña
   public hide_1: boolean = false;
@@ -40,26 +61,33 @@ export class RegistroMaestros implements OnInit {
     new Date().getDate(),
   );
 
-  //Variables de materias
-  public materiasSeleccionadas = {
-    aplicacionesWeb: false,
-    programacion1: false,
-    basesDatos: false,
-    tecnologiasWeb: false,
-    mineriaDatos: false,
-    desarrolloMovil: false,
-    estructurasDatos: false,
-    administracionRedes: false,
-    ingenieriaSoftware: false,
-    administracionSO: false,
-  };
+  public areas_investigacion: string[] = [
+    'Desarrollo Web',
+    'Programación',
+    'Bases de datos',
+    'Redes',
+    'Matemáticas',
+  ];
 
-  constructor() {}
+  public materias: string[] = [
+    'Aplicaciones Web',
+    'Programación 1',
+    'Bases de datos',
+    'Tecnologías Web',
+    'Minería de datos',
+    'Desarrollo móvil',
+    'Estructuras de datos',
+    'Administración de redes',
+    'Ingeniería de Software',
+    'Administración de S.O.',
+  ];
 
   ngOnInit(): void {
-    //Si el rol es maestro, se inicializa el objeto maestro con los datos del usuario
-    this.maestro = this.maestrosService.esquemaMaestro();
-    console.log('Datos del maestro:', this.maestro);
+    this.maestro.rol = this.rol || 'maestro';
+
+    if (this.editar) {
+      this.cargarMaestro();
+    }
   }
 
   public regresar(): void {
@@ -67,57 +95,113 @@ export class RegistroMaestros implements OnInit {
   }
 
   public showPassword(): void {
-    if (this.inputType_1 === 'password') {
-      this.inputType_1 = 'text';
-      this.hide_1 = true;
-    } else {
-      this.inputType_1 = 'password';
-      this.hide_1 = false;
-    }
+    this.inputType_1 = this.hide_1 ? 'password' : 'text';
+    this.hide_1 = !this.hide_1;
   }
 
   public showPwdConfirmar(): void {
-    if (this.inputType_2 === 'password') {
-      this.inputType_2 = 'text';
-      this.hide_2 = true;
-    } else {
-      this.inputType_2 = 'password';
-      this.hide_2 = false;
-    }
+    this.inputType_2 = this.hide_2 ? 'password' : 'text';
+    this.hide_2 = !this.hide_2;
   }
 
-  public registrar() {
-    // Lógica para validar si el usuario alumno trae datos o no en los campos del formulario
-    this.errors = {};
-    this.errors = this.maestrosService.validarMaestro(this.maestro, this.editar);
+  public registrar(): void {
+    this.errors = this.maestrosService.validarMaestro(this.maestro, false);
 
-    console.log('Errores de validación:', this.errors);
-
-    // Si hay errores de validación, no se procede con el registro o actualización
     if (Object.keys(this.errors).length > 0) {
       return;
     }
 
-    //Lógica para registrar o actualizar los datos del alumno
-    // TODO: Aquí se debe implementar la lógica para registrar o actualizar los datos del administrador en el backend, utilizando el servicio de administradores.
+    this.enviando = true;
+    this.maestrosService.registrarMaestro(this.datosEnvio()).subscribe({
+      next: () => {
+        this.enviando = false;
+        this.notificationService.success('Maestro registrado correctamente');
+        this.regresar();
+      },
+      error: (error) => {
+        this.enviando = false;
+        this.notificationService.error(mensajeError(error, 'Error al registrar el maestro'));
+      },
+    });
   }
 
-  public actualizar() {}
+  public actualizar(): void {
+    this.errors = this.maestrosService.validarMaestro(this.maestro, true);
 
-  public soloLetras(event: KeyboardEvent): void {
-    const charCode = event.key.charCodeAt(0);
+    if (Object.keys(this.errors).length > 0) {
+      return;
+    }
 
-    if (
-      !(charCode >= 65 && charCode <= 90) &&
-      !(charCode >= 97 && charCode <= 122) &&
-      charCode !== 32
-    ) {
-      event.preventDefault();
+    this.enviando = true;
+    this.maestrosService.actualizarMaestro(this.datosEnvio()).subscribe({
+      next: () => {
+        this.enviando = false;
+        // Si el maestro editó su propio perfil, se refresca el nombre mostrado en la sesión
+        if (this.maestro.email === this.authService.getUserEmail()) {
+          this.authService.actualizarNombreSesion(this.maestro.first_name, this.maestro.last_name);
+        }
+        this.notificationService.success('Maestro actualizado correctamente');
+        this.regresar();
+      },
+      error: (error) => {
+        this.enviando = false;
+        this.notificationService.error(mensajeError(error, 'Error al actualizar el maestro'));
+      },
+    });
+  }
+
+  public checkboxChange(event: { checked: boolean }, materia: string): void {
+    if (event.checked) {
+      this.maestro.materias_array.push(materia);
+    } else {
+      this.maestro.materias_array = this.maestro.materias_array.filter(
+        (m: string) => m !== materia,
+      );
     }
   }
+  public revisarSeleccion(materia: string): boolean {
+    return this.maestro.materias_array?.includes(materia) ?? false;
+  }
+  public soloLetras = soloLetras;
+
   public validarMatricula(event: KeyboardEvent): void {
     if (!/[0-9]/.test(event.key) && event.key.length === 1) {
       event.preventDefault();
     }
+  }
+  private cargarMaestro(): void {
+    this.cargando = true;
+    this.maestrosService.obtenerMaestroPorID(this.idUser).subscribe({
+      next: (response) => {
+        this.cargando = false;
+
+        // Un maestro solo puede editar su propio registro; el backend debe validarlo también
+        if (
+          this.authService.isTeacher() &&
+          response.user.email !== this.authService.getUserEmail()
+        ) {
+          this.notificationService.error('No tienes permisos para editar este maestro');
+          this.regresar();
+          return;
+        }
+
+        this.maestro = this.maestrosService.maestroAFormulario(response);
+      },
+      error: (error) => {
+        this.cargando = false;
+        this.notificationService.error(
+          mensajeError(error, 'No se pudieron obtener los datos del maestro'),
+        );
+        this.regresar();
+      },
+    });
+  }
+  // El backend espera la fecha como YYYY-MM-DD; la validación garantiza que no es nula
+  private datosEnvio(): DatosEnvioMaestro {
+    return {
+      ...this.maestro,
+      rol: this.rol || 'maestro',
+      fecha_nacimiento: formatearFecha(this.maestro.fecha_nacimiento as Date),
+    };
   }
 }

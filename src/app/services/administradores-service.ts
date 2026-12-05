@@ -3,7 +3,13 @@ import { inject, Injectable } from '@angular/core';
 import { AuthService } from './auth-service';
 import { ErrorsService } from './tools/errors-service';
 import { ValidatorService } from './tools/validator-service';
-import { DatosAdministrador } from '../interfaces/usuarios.interfaces';
+import {
+  AdministradorApi,
+  DatosAdministrador,
+  ErroresFormulario,
+} from '../interfaces/usuarios.interfaces';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 @Injectable({
   providedIn: 'root',
@@ -11,17 +17,9 @@ import { DatosAdministrador } from '../interfaces/usuarios.interfaces';
 export class AdministradoresService {
   //Inyectar los servicios para validaciones y errores
   private http = inject(HttpClient);
-  private authService = inject(AuthService);
+  // private authService = inject(AuthService);
   private validatorService = inject(ValidatorService);
   private errorService = inject(ErrorsService);
-
-  // Método para los headers de autenticación que sirven para enviar el token de sesión en las solicitudes HTTP
-  private getAuthHeaders(): HttpHeaders {
-    const token = this.authService.getSessionToken();
-    return token
-      ? new HttpHeaders({ 'Content-Type': 'application/json', Authorization: `Bearer ${token}` })
-      : new HttpHeaders({ 'Content-Type': 'application/json' });
-  }
 
   //Método para definir el esquema de validación para los datos del administrador
   public esquemaAdmin(): DatosAdministrador {
@@ -101,5 +99,49 @@ export class AdministradoresService {
 
     //Return JSON con los errores encontrados, si no hay errores el JSON estará vacío
     return error;
+  }
+  // Método para registrar un nuevo administrador en la base de datos
+  // Creamos la función con la endpint de la API y el método POST para enviar los datos del administrador al backend
+  public registrarAdmin(data: DatosAdministrador): Observable<unknown> {
+    // Llamada al endpoint de la API directamente en el return para registrar un nuevo administrador
+    return this.http.post<unknown>(`${environment.url_api}/admin/`, data);
+  }
+  // Método para obtener la lista de administradores desde la base de datos
+  public obtenerListaAdmins(): Observable<AdministradorApi[]> {
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders({ Authorization: `Bearer ${token}` });
+    return this.http.get<AdministradorApi[]>(`${environment.url_api}/lista-admins/`, { headers });
+  }
+  // Obtiene un administrador por el id de su registro (GET /admin/?id=)
+  public obtenerAdminPorID(id: number): Observable<AdministradorApi> {
+    return this.http.get<AdministradorApi>(`${environment.url_api}/admin/`, { params: { id } });
+  }
+  // Convierte la respuesta del backend (datos del usuario anidados en "user") al modelo del formulario
+  public adminAFormulario(admin: AdministradorApi): DatosAdministrador {
+    return {
+      id: admin.id,
+      rol: 'administrador',
+      clave_admin: admin.clave_admin,
+      first_name: admin.user.first_name,
+      last_name: admin.user.last_name,
+      email: admin.user.email,
+      password: '',
+      confirmar_password: '',
+      telefono: admin.telefono,
+      rfc: admin.rfc,
+      edad: admin.edad,
+      ocupacion: admin.ocupacion,
+    };
+  }
+
+  // Actualiza un administrador (PUT /admin/); el id del registro viaja en el cuerpo y la contraseña no se modifica
+  public actualizarAdmin(data: DatosAdministrador): Observable<unknown> {
+    const { password, confirmar_password, ...datos } = data;
+    return this.http.put<unknown>(`${environment.url_api}/admin/`, datos);
+  }
+  // El administrador no se borra: PATCH /admin/ marca su cuenta como inactiva (is_active = false)
+  // para que deje de aparecer en la lista y no pueda iniciar sesión, pero se conserve en la base de datos
+  public desactivarAdmin(id: number): Observable<unknown> {
+    return this.http.patch<unknown>(`${environment.url_api}/admin/`, { id, is_active: false });
   }
 }
