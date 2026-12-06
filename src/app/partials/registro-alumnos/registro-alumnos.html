@@ -101,13 +101,12 @@
         <input
           matInput
           [matDatepicker]="picker"
-          [(ngModel)]="fechaVisual"
-          (focus)="picker.open()"
+          [max]="maxDate"
+          [(ngModel)]="alumno.fecha_nacimiento"
+          name="fecha_nacimiento"
           placeholder="DD/MM/AAAA"
-          (dateChange)="changeFecha($event)"
-          type="text"
         />
-        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
         <mat-datepicker #picker></mat-datepicker>
       </mat-form-field>
       @if (errors.fecha_nacimiento) {

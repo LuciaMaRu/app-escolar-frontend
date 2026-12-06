@@ -44,18 +44,6 @@
             <span>Maestros</span>
           </a>
         </li>
-        <li>
-          <a routerLink="/materias" routerLinkActive="active" (click)="closeSidebar()">
-            <mat-icon>library_books</mat-icon>
-            <span>Materias</span>
-          </a>
-        </li>
-        <li>
-          <a routerLink="/eventos-academicos" routerLinkActive="active" (click)="closeSidebar()">
-            <mat-icon>event</mat-icon>
-            <span>Eventos Académicos</span>
-          </a>
-        </li>
       }
 
       @if (canSeeStudentItems()) {
@@ -65,6 +53,9 @@
             <span>Alumnos</span>
           </a>
         </li>
+      }
+
+      @if (canSeeGraphsItem()) {
         <li>
           <a routerLink="/graficas" routerLinkActive="active" (click)="closeSidebar()">
             <mat-icon>bar_chart</mat-icon>
